@@ -221,7 +221,8 @@ public struct AppEntry: Identifiable, Sendable, Equatable {
     public var notes: String?
     public var permissions: [Permission]
     /// What the installed app last reported about its permissions, by permission type.
-    /// Empty when the app does not report; a type is missing when the app cannot check it.
+    /// Empty when the app does not report. Otherwise every declared permission has a state,
+    /// `unknown` when the report leaves it out.
     public var permissionStates: [String: PermissionState]
     /// When the app wrote that report.
     public var statusReported: Date?

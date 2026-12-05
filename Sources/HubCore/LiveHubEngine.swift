@@ -320,8 +320,9 @@ public actor LiveHubEngine: HubEngine {
                 entry.notes = manifest.notes
                 entry.permissions = manifest.permissions ?? []
                 if let report = reports[item.id] {
-                    let declared = Set(entry.permissions.map(\.type))
-                    entry.permissionStates = report.permissions.filter { declared.contains($0.key) }
+                    entry.permissionStates = entry.permissions.reduce(into: [:]) {
+                        $0[$1.type] = report.permissions[$1.type] ?? .unknown
+                    }
                     entry.statusReported = report.reported
                 }
                 entry.dataPaths = record?.dataPaths ?? manifest.uninstall?.data ?? []
