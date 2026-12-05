@@ -356,11 +356,15 @@ public actor LiveHubEngine: HubEngine {
             lock.unlock()
         }
         if !adopted.isEmpty || !gone.isEmpty {
+            var fresh: [InstalledRecord] = []
             state = store.update { state in
-                adopted.forEach { state.installed[$0.id] = $0 }
+                // The window and the agent may both get here; only the first one adopts.
+                fresh = adopted.filter { state.installed[$0.id] == nil }
+                fresh.forEach { state.installed[$0.id] = $0 }
                 gone.forEach { state.installed[$0] = nil; state.failures[$0] = nil }
             }
-            adopted.forEach { log.write("\($0.id): adopted existing copy at \($0.path)"); probe($0.id) }
+            fresh.forEach { log.write("\($0.id): adopted existing copy at \($0.path)") }
+            adopted.forEach { probe($0.id) }
         }
     }
 
