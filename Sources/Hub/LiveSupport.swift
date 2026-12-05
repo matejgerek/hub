@@ -29,7 +29,22 @@ enum LiveSupport {
 
     static func requestNotificationPermission() {
         guard Bundle.main.bundleIdentifier != nil else { return }
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { _, _ in }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { _, _ in
+            Task { await reportOwnStatus() }
+        }
+    }
+
+    /// Writes Hub's own status report: whether it may post notifications.
+    static func reportOwnStatus() async {
+        guard isInstalledCopy, let id = Bundle.main.bundleIdentifier else { return }
+        let state: PermissionState
+        switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
+        case .notDetermined: state = .undetermined
+        case .denied: state = .denied
+        default: state = .granted
+        }
+        let store = StatusReportStore(directory: HubEnvironment.live().statusDir)
+        try? store.write(StatusReport(id: id, permissions: ["notifications": state]))
     }
 
     /// Starts the Hub now on disk and quits this process.

@@ -93,7 +93,8 @@ public struct Manifest: Codable, Sendable, Equatable {
     }
 }
 
-/// A permission the app will ask for. Informational: Hub cannot grant it.
+/// A permission the app will ask for. Informational: Hub cannot grant it. Whether it is granted
+/// comes from the app's own `StatusReport`.
 public struct Permission: Codable, Sendable, Equatable, Hashable {
     /// e.g. `accessibility`, `audio-capture`, `local-network`, `microphone`, `screen-recording`.
     public var type: String
@@ -219,6 +220,11 @@ public struct AppEntry: Identifiable, Sendable, Equatable {
     /// Release notes of the latest version, plain text, one change per line.
     public var notes: String?
     public var permissions: [Permission]
+    /// What the installed app last reported about its permissions, by permission type.
+    /// Empty when the app does not report; a type is missing when the app cannot check it.
+    public var permissionStates: [String: PermissionState]
+    /// When the app wrote that report.
+    public var statusReported: Date?
     /// Paths (with `~`) the app declares as its data; offered for removal on uninstall.
     public var dataPaths: [String]
     public var installed: InstalledInfo?
@@ -233,12 +239,14 @@ public struct AppEntry: Identifiable, Sendable, Equatable {
 
     public init(id: String, registry: URL? = nil, name: String, summary: String = "", kind: String = Manifest.kindMacApp,
                 homepage: URL? = nil, iconURL: URL? = nil, latestVersion: String? = nil, released: Date? = nil,
-                notes: String? = nil, permissions: [Permission] = [], dataPaths: [String] = [],
+                notes: String? = nil, permissions: [Permission] = [],
+                permissionStates: [String: PermissionState] = [:], statusReported: Date? = nil, dataPaths: [String] = [],
                 installed: InstalledInfo? = nil, status: AppStatus, activity: AppActivity? = nil,
                 autoUpdate: Bool = true, lastError: HubFailure? = nil, isSelf: Bool = false) {
         self.id = id; self.registry = registry; self.name = name; self.summary = summary; self.kind = kind
         self.homepage = homepage; self.iconURL = iconURL; self.latestVersion = latestVersion
         self.released = released; self.notes = notes; self.permissions = permissions; self.dataPaths = dataPaths
+        self.permissionStates = permissionStates; self.statusReported = statusReported
         self.installed = installed; self.status = status; self.activity = activity; self.autoUpdate = autoUpdate
         self.lastError = lastError; self.isSelf = isSelf
     }

@@ -18,11 +18,14 @@ public actor LiveHubEngine: HubEngine {
     private let installer: MacAppInstaller
     private let log: HubLog
     private let installLockURL: URL
+    private let statusStore: StatusReportStore
 
     private var state: HubState
     private var registries: [RegistryInfo] = []
     private var catalog: [CatalogItem] = []
     private var probes: [String: InstalledInfo] = [:]
+    private var reports: [String: StatusReport] = [:]
+    private var statusWatcher: DirectoryWatcher?
     private var activities: [String: AppActivity] = [:]
     private var isChecking = false
     private var hasLoaded = false
@@ -39,6 +42,7 @@ public actor LiveHubEngine: HubEngine {
         log = HubLog(directory: env.logDir)
         installer = MacAppInstaller(env: env, fetcher: fetcher, log: log)
         installLockURL = env.supportDir.appendingPathComponent("install.lock")
+        statusStore = StatusReportStore(directory: env.statusDir)
         state = store.load()
     }
 
@@ -51,6 +55,11 @@ public actor LiveHubEngine: HubEngine {
         let (stream, continuation) = AsyncStream.makeStream(of: HubSnapshot.self, bufferingPolicy: .bufferingNewest(1))
         continuations[id] = continuation
         continuation.onTermination = { [weak self] _ in Task { await self?.removeContinuation(id) } }
+        // Someone is watching, so pick up reports the moment an app writes them.
+        if statusWatcher == nil {
+            statusWatcher = DirectoryWatcher(env.statusDir) { [weak self] in Task { await self?.reloadReports() } }
+            loadReports()
+        }
         continuation.yield(snapshot())
         return stream
     }
@@ -171,6 +180,7 @@ public actor LiveHubEngine: HubEngine {
             }
             activities[id] = nil
             probe(id)
+            loadReports()
             publish()
             return outcome
         } catch {
@@ -205,7 +215,7 @@ public actor LiveHubEngine: HubEngine {
 
         activities[id] = .uninstalling
         publish()
-        defer { activities[id] = nil; probe(id); publish() }
+        defer { activities[id] = nil; probe(id); loadReports(); publish() }
         do {
             try await installer.uninstall(id: id, bundle: installed.path, dataPaths: dataPaths ?? [], removeData: removeData)
         } catch {
@@ -228,6 +238,11 @@ public actor LiveHubEngine: HubEngine {
         state = store.update { $0.installed[id]?.signer = signer }
         log.write("\(id): new signer confirmed")
         publish()
+    }
+
+    public func requestStatusReports() {
+        env.system.requestStatusReports()
+        reloadReports()
     }
 
     public func open(_ id: String) async {
@@ -304,6 +319,11 @@ public actor LiveHubEngine: HubEngine {
                 entry.released = manifest.released.flatMap(Self.parseDate)
                 entry.notes = manifest.notes
                 entry.permissions = manifest.permissions ?? []
+                if let report = reports[item.id] {
+                    let declared = Set(entry.permissions.map(\.type))
+                    entry.permissionStates = report.permissions.filter { declared.contains($0.key) }
+                    entry.statusReported = report.reported
+                }
                 entry.dataPaths = record?.dataPaths ?? manifest.uninstall?.data ?? []
             }
             finish(&entry, off: off)
@@ -340,6 +360,7 @@ public actor LiveHubEngine: HubEngine {
     private func reconcile() {
         let ids = Set(catalog.map(\.id)).union(state.installed.keys)
         ids.forEach(probe)
+        loadReports()
         var adopted: [InstalledRecord] = []
         for item in catalog {
             guard let installed = probes[item.id], !installed.managed, installed.signerMatches, !installed.needsMove,
@@ -392,6 +413,16 @@ public actor LiveHubEngine: HubEngine {
             return
         }
         probes[id] = nil
+    }
+
+    /// Reads the reports of the apps that are installed. A report without its app says nothing.
+    private func loadReports() {
+        reports = probes.keys.reduce(into: [:]) { $0[$1] = statusStore.load($1) }
+    }
+
+    private func reloadReports() {
+        loadReports()
+        publish()
     }
 
     // MARK: - Plumbing

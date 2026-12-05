@@ -27,6 +27,9 @@ public protocol HubEngine: AnyObject, Sendable {
     /// Accept the registry's new signer for an app in `.signerChanged`.
     func confirmSigner(_ id: String) async
 
+    /// Ask running apps to report their permissions again. New reports arrive through `snapshots()`.
+    func requestStatusReports() async
+
     /// Launch the installed app.
     func open(_ id: String) async
 }

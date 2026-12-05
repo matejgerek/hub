@@ -77,6 +77,25 @@ gh secret set HUB_SIGNING_PASSWORD
 { "id": "local.tonal.eq", "manifest": "https://github.com/matejgerek/tonal/releases/latest/download/manifest.json", "signer": "personal" }
 ```
 
+## Reporting permissions
+
+macOS tells only the app itself whether it holds a privacy permission. An app can pass that on, and Hub then shows "Granted", "Not granted" or "Not asked yet" next to each permission. This is optional. Without a report Hub lists the permissions as before.
+
+1. At launch, and whenever a permission may have changed, write `~/Library/Application Support/Hub/status/<id>.json`. Write it atomically, and only when the `status` folder exists, so nothing is left behind on a Mac without Hub.
+
+```json
+{
+  "schema": "hub-status/1",
+  "id": "com.m7control.app",
+  "reported": "2026-12-05T13:40:00Z",
+  "permissions": { "accessibility": "granted" }
+}
+```
+
+2. Observe the distributed notification `com.matejgerek.hub.status.request` and write the file again when it arrives. Hub posts it each time its window becomes active, for example when you come back from System Settings.
+
+The keys of `permissions` are the `type` values from `hub.json`. A state is `granted`, `denied` or `undetermined`. Leave out a permission the app cannot check, such as `local-network`. Hub watches the folder, so a new report shows up at once. It removes an app's report when it uninstalls the app or resets its privacy grants.
+
 ## Formats
 
 The JSON Schemas live in [`schema/`](schema), with examples in [`schema/examples/`](schema/examples):
@@ -86,6 +105,7 @@ The JSON Schemas live in [`schema/`](schema), with examples in [`schema/examples
 | [`hub-registry-1.schema.json`](schema/hub-registry-1.schema.json) | `registry.json` | [`registry.json`](schema/examples/registry.json) |
 | [`hub-json-1.schema.json`](schema/hub-json-1.schema.json) | the committed `hub.json` | [`hub.json`](schema/examples/hub.json) |
 | [`hub-manifest-1.schema.json`](schema/hub-manifest-1.schema.json) | the published `manifest.json` | [`manifest.json`](schema/examples/manifest.json) |
+| [`hub-status-1.schema.json`](schema/hub-status-1.schema.json) | an app's status report | [`status.json`](schema/examples/status.json) |
 
 The manifest has two stages, so there are two schemas. `hub-json-1` reuses the field definitions in `hub-manifest-1` through `$ref`. CI copies `hub.json` and drops `build`. It appends the run number to `version` and adds `released`, `commit`, `notes`, `icon` and `artifacts`.
 
@@ -97,7 +117,7 @@ Key rules:
 - `version` is dotted numeric and compared numerically. In `hub.json` it is `major.minor`.
 - `install.bundle` is one file name ending in `.app`. The zip must hold only that bundle.
 - `artifacts` needs at least one zip with an https URL and a 64-digit hex SHA-256.
-- `permissions` are informational. Hub lists them and links to System Settings.
+- `permissions` are informational. Hub lists them and links to System Settings. Whether each is granted comes from the app's own status report.
 - `uninstall.data` paths start with `~/` and stay inside the home folder. They must be two levels deep or one hidden entry, e.g. `~/.config/m7ctl`.
 - In the registry, `signers` maps a name to a macOS code requirement. Each app names one signer.
 
@@ -120,6 +140,8 @@ What Hub checks before every install:
 The current signer requirement is `certificate leaf = H"6574B5A313F37E7FEFC6DC1A26718094CB541ADA"`.
 
 If the registry names a new signer for an installed app, Hub stops updating it until you confirm in the window. When an app moves to the registry's signer, Hub resets its privacy grants with `tccutil reset`. macOS asks once more, then the grants persist across updates.
+
+Status reports are display only. Hub never reads the system's privacy database and needs no Full Disk Access. Any process running as you can write a report, so Hub treats one as a claim: it reads small regular files, shows only permissions the manifest declares, and decides nothing based on them.
 
 What Hub does not defend against:
 
@@ -149,6 +171,7 @@ Hub ships through its own workflow, listed in its own registry like any other ap
 | --- | --- |
 | State (installed apps, registries, switches) | `~/Library/Application Support/Hub/state.json` |
 | Download and HTTP cache | `~/Library/Caches/Hub` |
+| Status reports written by apps | `~/Library/Application Support/Hub/status/<id>.json` |
 | Log | `~/Library/Logs/Hub/hub.log` |
 | LaunchAgent | `Hub.app/Contents/Library/LaunchAgents/com.matejgerek.hub.agent.plist` |
 
