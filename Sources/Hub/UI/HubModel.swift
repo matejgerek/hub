@@ -114,6 +114,7 @@ final class HubModel {
         guard !didAppear else { return }
         didAppear = true
         AppRuntime.shared.windowDidAppear()
+        requestStatusReports()
     }
 
     func refresh() {
@@ -124,9 +125,13 @@ final class HubModel {
     /// On activation: the user may be back from System Settings, so ask the apps for their
     /// permissions again. The background agent may have changed things too.
     func windowActivated() {
+        requestStatusReports()
+        refreshIfStale()
+    }
+
+    private func requestStatusReports() {
         Task { await engine.requestStatusReports() }
         AppRuntime.shared.reportOwnStatus()
-        refreshIfStale()
     }
 
     private func refreshIfStale() {
