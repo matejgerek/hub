@@ -121,3 +121,8 @@ public final class FileLock: @unchecked Sendable {
 
     deinit { unlock() }
 }
+
+public extension HubEnvironment {
+    /// Held by whichever Hub process, window or agent, is installing or uninstalling right now.
+    var installLockURL: URL { supportDir.appendingPathComponent("install.lock") }
+}

@@ -150,7 +150,7 @@ Hub ships through its own workflow, listed in its own registry like any other ap
 | State (installed apps, registries, switches) | `~/Library/Application Support/Hub/state.json` |
 | Download and HTTP cache | `~/Library/Caches/Hub` |
 | Log | `~/Library/Logs/Hub/hub.log` |
-| LaunchAgent | `Hub.app/Contents/Library/LaunchAgents/com.matejgerek.hub.agent.plist` |
+| LaunchAgent, written by Hub when its window first opens | `~/Library/LaunchAgents/com.matejgerek.hub.agent.plist` |
 
 ## Uninstalling Hub
 
@@ -158,6 +158,7 @@ Hub cannot uninstall itself. Apps it installed stay in /Applications and keep wo
 
 ```sh
 launchctl bootout gui/$(id -u)/com.matejgerek.hub.agent 2>/dev/null
+rm -f ~/Library/LaunchAgents/com.matejgerek.hub.agent.plist
 osascript -e 'quit app id "com.matejgerek.hub"'
 mv /Applications/Hub.app ~/.Trash/
 rm -rf ~/Library/Application\ Support/Hub ~/Library/Caches/Hub ~/Library/Logs/Hub
