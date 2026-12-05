@@ -1,0 +1,8 @@
+{
+  "schema": "hub-status/1",
+  "id": "com.m7control.app",
+  "reported": "2026-12-05T13:40:00Z",
+  "permissions": {
+    "accessibility": "granted"
+  }
+}

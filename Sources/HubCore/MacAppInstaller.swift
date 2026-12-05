@@ -169,7 +169,7 @@ struct MacAppInstaller: Sendable {
         if let existing, !existing.signerMatches {
             // macOS pins a grant to the signer it first saw. A copy signed by someone else leaves
             // grants the new signer can never use, so clear them and let the app ask afresh.
-            env.system.resetPrivacy(bundleID: id)
+            resetPrivacy(id)
             resetPermissions = true
             log.write("\(id): reset privacy grants (signer changed)")
         }
@@ -195,7 +195,7 @@ struct MacAppInstaller: Sendable {
         if fm.fileExists(atPath: bundle.path) {
             do { try env.system.trash(bundle) } catch { throw Self.map(error, "moving \(bundle.lastPathComponent) to the Trash") }
         }
-        env.system.resetPrivacy(bundleID: id)
+        resetPrivacy(id)
         if removeData {
             for path in dataPaths {
                 guard let url = ManifestValidator.resolveDataPath(path, home: env.homeDir) else {
@@ -212,6 +212,12 @@ struct MacAppInstaller: Sendable {
     }
 
     // MARK: - Pieces
+
+    /// Forgets the app's privacy grants, and with them what it last reported about them.
+    private func resetPrivacy(_ id: String) {
+        env.system.resetPrivacy(bundleID: id)
+        StatusReportStore(directory: env.statusDir).remove(id)
+    }
 
     /// Runs blocking work (hashing, child processes, signature checks) off the Swift concurrency
     /// pool, whose few threads must never all sit in a blocking wait.

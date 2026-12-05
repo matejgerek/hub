@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/matejgerek/hub/main/schema/hub-status-1.schema.json",
+  "title": "Hub status report, version 1",
+  "description": "What an installed app reports about itself, written by the app to ~/Library/Application Support/Hub/status/<id>.json. Reporting is optional. Hub shows a report and never acts on it. Files over 16 KB, links and reports whose id does not match the file name are ignored. Unknown fields are ignored.",
+  "type": "object",
+  "required": ["schema", "id", "permissions"],
+  "additionalProperties": true,
+  "properties": {
+    "schema": {
+      "description": "Format marker. Must be \"hub-status/1\"; Hub also accepts \"hub-status/1.<anything>\" for compatible additions. Hub ignores a report with any other value.",
+      "type": "string",
+      "pattern": "^hub-status/1(\\..*)?$"
+    },
+    "id": { "$ref": "hub-manifest-1.schema.json#/$defs/id" },
+    "reported": {
+      "description": "When the app checked, as an ISO 8601 UTC timestamp without fractional seconds (e.g. 2026-12-05T13:40:00Z). Optional in Swift.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "permissions": {
+      "description": "Permission type, as in the manifest's permissions, mapped to its state. Hub shows only types the manifest declares. Leave out a type the app cannot check.",
+      "type": "object",
+      "additionalProperties": {
+        "description": "granted, denied, or undetermined when macOS has not asked the user yet. Hub ignores any other value.",
+        "type": "string",
+        "examples": ["granted", "denied", "undetermined"]
+      }
+    }
+  }
+}

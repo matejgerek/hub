@@ -74,7 +74,7 @@ struct ContentView: View {
         }
         .onAppear { model.windowAppeared() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            model.refreshIfStale()
+            model.windowActivated()
         }
     }
 

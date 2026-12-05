@@ -14,6 +14,11 @@ final class AppRuntime {
         LiveSupport.requestNotificationPermission()
     }
 
+    /// Hub reports its own permissions the way every other app does.
+    func reportOwnStatus() {
+        Task { await LiveSupport.reportOwnStatus() }
+    }
+
     /// Called after Hub replaced its own bundle: starts the new Hub and quits this one.
     func relaunchAfterSelfUpdate() {
         LiveSupport.relaunch()

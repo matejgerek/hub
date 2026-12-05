@@ -90,6 +90,7 @@ final class MockSystem: SystemActions, @unchecked Sendable {
         case launch(String)
         case resetPrivacy(String)
         case trash(String)
+        case requestStatusReports
 
         var description: String {
             switch self {
@@ -97,6 +98,7 @@ final class MockSystem: SystemActions, @unchecked Sendable {
             case .launch(let path): return "launch(\(path))"
             case .resetPrivacy(let id): return "resetPrivacy(\(id))"
             case .trash(let path): return "trash(\(path))"
+            case .requestStatusReports: return "requestStatusReports"
             }
         }
     }
@@ -153,6 +155,10 @@ final class MockSystem: SystemActions, @unchecked Sendable {
 
     func resetPrivacy(bundleID: String) {
         lock.withLock { _calls.append(.resetPrivacy(bundleID)) }
+    }
+
+    func requestStatusReports() {
+        lock.withLock { _calls.append(.requestStatusReports) }
     }
 
     func trash(_ url: URL) throws {
@@ -214,6 +220,7 @@ final class TestHub: @unchecked Sendable {
     func makeEngine() -> LiveHubEngine { LiveHubEngine(env: env) }
 
     var store: StateStore { StateStore(directory: support) }
+    var statusStore: StatusReportStore { StatusReportStore(directory: env.statusDir) }
     var state: HubState { store.load() }
 
     // MARK: Serving registries and manifests

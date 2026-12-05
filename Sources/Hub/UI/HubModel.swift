@@ -114,6 +114,7 @@ final class HubModel {
         guard !didAppear else { return }
         didAppear = true
         AppRuntime.shared.windowDidAppear()
+        requestStatusReports()
     }
 
     func refresh() {
@@ -121,8 +122,19 @@ final class HubModel {
         Task { await engine.refresh() }
     }
 
-    /// On activation: the background agent may have changed things, so refresh when the last check is old.
-    func refreshIfStale() {
+    /// On activation: the user may be back from System Settings, so ask the apps for their
+    /// permissions again. The background agent may have changed things too.
+    func windowActivated() {
+        requestStatusReports()
+        refreshIfStale()
+    }
+
+    private func requestStatusReports() {
+        Task { await engine.requestStatusReports() }
+        AppRuntime.shared.reportOwnStatus()
+    }
+
+    private func refreshIfStale() {
         let last = [snapshot.lastCheck, lastRefreshRequest].compactMap { $0 }.max()
         guard !snapshot.isChecking, last.map({ Date().timeIntervalSince($0) > 600 }) ?? true else { return }
         refresh()

@@ -34,6 +34,9 @@ public struct HubEnvironment: Sendable {
         self.osVersion = osVersion; self.system = system
     }
 
+    /// Where apps report their own status, one `<id>.json` each.
+    public var statusDir: URL { supportDir.appendingPathComponent("status", isDirectory: true) }
+
     public static func live() -> HubEnvironment {
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser
@@ -71,6 +74,8 @@ public protocol SystemActions: Sendable {
     /// `tccutil reset All <bundleID>`: forget the app's privacy grants.
     func resetPrivacy(bundleID: String)
     func trash(_ url: URL) throws
+    /// Ask every running app to write its status report again.
+    func requestStatusReports()
 }
 
 public struct LiveSystem: SystemActions {
@@ -117,6 +122,11 @@ public struct LiveSystem: SystemActions {
 
     public func trash(_ url: URL) throws {
         try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+    }
+
+    public func requestStatusReports() {
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name(StatusReport.requestNotification), object: nil, userInfo: nil, deliverImmediately: true)
     }
 }
 

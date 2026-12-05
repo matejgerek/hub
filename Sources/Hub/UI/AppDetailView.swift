@@ -90,6 +90,10 @@ struct AppDetailView: View {
                             }
                         }
                         Spacer(minLength: 8)
+                        if let state = app.permissionStates[permission.type] {
+                            PermissionStateLabel(state: state)
+                                .help(reportedHelp)
+                        }
                         if let url = permission.settingsURL {
                             Button("Open Settings") { NSWorkspace.shared.open(url) }
                                 .controlSize(.small)
@@ -98,6 +102,11 @@ struct AppDetailView: View {
                 }
             }
         }
+    }
+
+    private var reportedHelp: String {
+        guard let date = app.statusReported else { return "Reported by \(app.name)" }
+        return "Reported by \(app.name), \(date.formatted(date: .abbreviated, time: .shortened))"
     }
 
     private var details: some View {
@@ -291,6 +300,42 @@ struct CardBackground: ViewModifier {
         content
             .background(.fill.quinary, in: shape)
             .overlay(shape.strokeBorder(.separator))
+    }
+}
+
+/// Granted, not granted or not asked yet, as the app reported it.
+private struct PermissionStateLabel: View {
+    let state: PermissionState
+
+    var body: some View {
+        Label(title, systemImage: symbol)
+            .font(.callout)
+            .foregroundStyle(color)
+            .padding(.trailing, 4)
+    }
+
+    private var title: String {
+        switch state {
+        case .granted: return "Granted"
+        case .denied: return "Not granted"
+        case .undetermined: return "Not asked yet"
+        }
+    }
+
+    private var symbol: String {
+        switch state {
+        case .granted: return "checkmark.circle.fill"
+        case .denied: return "exclamationmark.triangle.fill"
+        case .undetermined: return "questionmark.circle"
+        }
+    }
+
+    private var color: Color {
+        switch state {
+        case .granted: return .green
+        case .denied: return .orange
+        case .undetermined: return .secondary
+        }
     }
 }
 

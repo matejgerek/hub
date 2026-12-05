@@ -119,7 +119,7 @@
       "pattern": "^[^./:\\x00][^/:\\x00]*\\.app$"
     },
     "permissions": {
-      "description": "Privacy permissions the app will ask for. Informational: Hub lists them and links to System Settings, it cannot grant them. Optional in Swift.",
+      "description": "Privacy permissions the app will ask for. Informational: Hub lists them and links to System Settings, it cannot grant them. An app can report whether each is granted (see hub-status-1.schema.json). Optional in Swift.",
       "type": "array",
       "items": { "$ref": "#/$defs/permission" }
     },
