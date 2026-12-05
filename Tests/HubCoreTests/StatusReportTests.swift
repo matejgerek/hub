@@ -13,7 +13,8 @@ struct StatusReportTests {
     @Test("a report written by the store reads back")
     func roundTrip() throws {
         let report = StatusReport(id: Fx.alphaID, reported: Date(timeIntervalSince1970: 1_800_000_000),
-                                  permissions: ["accessibility": .granted, "microphone": .denied, "camera": .undetermined])
+                                  permissions: ["accessibility": .granted, "microphone": .denied,
+                                                "camera": .undetermined, "local-network": .unknown])
         try store.write(report)
         #expect(store.load(Fx.alphaID) == report)
         store.remove(Fx.alphaID)
@@ -83,6 +84,15 @@ struct EnginePermissionStatusTests {
             let entry = try #require(await engine.entry(Fx.alphaID))
             #expect(entry.permissionStates == ["microphone": .denied])
             #expect(entry.statusReported == reported)
+        }
+    }
+
+    @Test("a declared permission the report leaves out is unknown")
+    func leftOutIsUnknown() async throws {
+        try await withHub { hub in
+            try hub.statusStore.write(StatusReport(id: Fx.alphaID, permissions: ["camera": .granted]))
+            let engine = try await engineWithAlpha1(hub)
+            #expect(await engine.entry(Fx.alphaID)?.permissionStates == ["microphone": .unknown])
         }
     }
 

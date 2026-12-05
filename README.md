@@ -79,7 +79,7 @@ gh secret set HUB_SIGNING_PASSWORD
 
 ## Reporting permissions
 
-macOS tells only the app itself whether it holds a privacy permission. An app can pass that on, and Hub then shows "Granted", "Not granted" or "Not asked yet" next to each permission. This is optional. Without a report Hub lists the permissions as before.
+macOS tells only the app itself whether it holds a privacy permission. An app can pass that on, and Hub then shows "Granted", "Not granted", "Not asked yet" or "Can't check" next to each permission. This is optional. Without a report Hub lists the permissions as before.
 
 1. At launch, and whenever a permission may have changed, write `~/Library/Application Support/Hub/status/<id>.json`. Write it atomically, and only when the `status` folder exists, so nothing is left behind on a Mac without Hub.
 
@@ -94,7 +94,7 @@ macOS tells only the app itself whether it holds a privacy permission. An app ca
 
 2. Observe the distributed notification `com.matejgerek.hub.status.request` and write the file again when it arrives. Hub posts it each time its window becomes active, for example when you come back from System Settings.
 
-The keys of `permissions` are the `type` values from `hub.json`. A state is `granted`, `denied` or `undetermined`. Leave out a permission the app cannot check, such as `local-network`. Hub watches the folder, so a new report shows up at once. It removes an app's report when it uninstalls the app or resets its privacy grants.
+The keys of `permissions` are the `type` values from `hub.json`. A state is `granted`, `denied`, `undetermined` or `unknown`. Use `unknown`, or leave the permission out, when the app cannot tell: macOS has no way to check some permissions, such as Local Network. Hub then shows "Can't check". Hub watches the folder, so a new report shows up at once. It removes an app's report when it uninstalls the app or resets its privacy grants.
 
 ## Formats
 

@@ -6,6 +6,8 @@ public enum PermissionState: String, Sendable, Equatable {
     case denied
     /// macOS has not asked the user yet.
     case undetermined
+    /// The app cannot tell. macOS has no way to check some permissions, such as Local Network.
+    case unknown
 }
 
 /// What an app reports about itself (schema hub-status/1). macOS tells only the app whether it
@@ -19,7 +21,7 @@ public struct StatusReport: Sendable, Equatable {
 
     public var id: String
     public var reported: Date?
-    /// Permission type (as in the manifest) -> state. Types the app cannot check are left out.
+    /// Permission type (as in the manifest) -> state. A type that is left out counts as `unknown`.
     public var permissions: [String: PermissionState]
 
     public init(id: String, reported: Date? = Date(), permissions: [String: PermissionState]) {

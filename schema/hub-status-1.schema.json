@@ -19,12 +19,12 @@
       "format": "date-time"
     },
     "permissions": {
-      "description": "Permission type, as in the manifest's permissions, mapped to its state. Hub shows only types the manifest declares. Leave out a type the app cannot check.",
+      "description": "Permission type, as in the manifest's permissions, mapped to its state. Hub shows only types the manifest declares. A declared type that is left out counts as unknown.",
       "type": "object",
       "additionalProperties": {
-        "description": "granted, denied, or undetermined when macOS has not asked the user yet. Hub ignores any other value.",
+        "description": "granted, denied, undetermined when macOS has not asked the user yet, or unknown when the app cannot tell. Hub treats any other value as unknown.",
         "type": "string",
-        "examples": ["granted", "denied", "undetermined"]
+        "examples": ["granted", "denied", "undetermined", "unknown"]
       }
     }
   }
