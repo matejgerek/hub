@@ -58,7 +58,11 @@ public struct StatusReportStore: Sendable {
 
     public let directory: URL
 
-    public init(directory: URL) { self.directory = directory }
+    /// Creates the folder: its presence is how an app knows Hub is there to read a report.
+    public init(directory: URL) {
+        self.directory = directory
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
 
     /// The app's report, or nil when there is none or it is not a small, regular, valid file
     /// about that app.
@@ -75,7 +79,6 @@ public struct StatusReportStore: Sendable {
 
     public func write(_ report: StatusReport) throws {
         guard let url = url(for: report.id) else { throw HubError.fileOperation("\"\(report.id)\" is not a valid app id") }
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -99,7 +102,6 @@ final class DirectoryWatcher: Sendable {
     private let source: any DispatchSourceFileSystemObject
 
     init?(_ directory: URL, onChange: @escaping @Sendable () -> Void) {
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let fd = open(directory.path, O_EVTONLY | O_CLOEXEC)
         guard fd >= 0 else { return nil }
         source = DispatchSource.makeFileSystemObjectSource(
