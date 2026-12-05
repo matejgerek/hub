@@ -9,6 +9,9 @@ import Foundation
 /// Constraint Violation"). Registering again does not replace the pinned hash. A job loaded
 /// from ~/Library/LaunchAgents carries no such constraint, so it keeps starting whatever
 /// build sits at the path, including one the agent itself just installed.
+///
+/// The label must not be one the app's bundle also holds a property list for in
+/// Contents/Library/LaunchAgents: macOS files both under one background item.
 public struct LaunchAgent: Sendable {
     public var label: String
     public var program: URL
@@ -69,6 +72,20 @@ public struct LaunchAgent: Sendable {
         guard status == 0 else {
             throw HubError.fileOperation("launchctl could not load \(plistURL.lastPathComponent) (exit \(status)).")
         }
+    }
+
+    /// Unloads the job and deletes the property list. Returns false when there was neither.
+    @discardableResult
+    public func uninstall() throws -> Bool {
+        let wasLoaded = isLoaded
+        try unload()
+        guard FileManager.default.fileExists(atPath: plistURL.path) else { return wasLoaded }
+        do {
+            try FileManager.default.removeItem(at: plistURL)
+        } catch {
+            throw HubError.fileOperation("Could not remove \(plistURL.path): \(error.localizedDescription)")
+        }
+        return true
     }
 
     private var isLoaded: Bool { launchctl(["print", "\(domain)/\(label)"]) == 0 }
