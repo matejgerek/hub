@@ -1,0 +1,15 @@
+{
+  "schema": "hub-manifest/1",
+  "id": "local.tonal.eq",
+  "kind": "macos-app",
+  "name": "Tonal",
+  "summary": "Menu bar EQ for headphones",
+  "homepage": "https://github.com/matejgerek/tonal",
+  "version": "1.0",
+  "requires": { "macos": "26.0", "arch": ["arm64"] },
+  "install": { "bundle": "Tonal.app" },
+  "permissions": [
+    { "type": "audio-capture", "reason": "Applies the EQ to what you play" }
+  ],
+  "build": { "run": "./build.sh", "output": "build/Tonal.app" }
+}

@@ -1,0 +1,210 @@
+# Reusable release workflow for Hub apps.
+#
+# Builds the calling repo's app on a macOS runner, signs it with the shared certificate,
+# verifies the result, and publishes a GitHub Release holding the zip, manifest.json and
+# the icon. Hub reads <repo>/releases/latest/download/manifest.json.
+#
+# Call it from an app repo:
+#
+#   jobs:
+#     release:
+#       uses: matejgerek/hub/.github/workflows/release.yml@v1
+#       with:
+#         publish: ${{ github.event_name != 'pull_request' }}
+#       permissions:
+#         contents: write
+#       secrets:
+#         p12: ${{ secrets.HUB_SIGNING_P12 }}
+#         password: ${{ secrets.HUB_SIGNING_PASSWORD }}
+#
+# The app repo needs a hub.json (schema/hub-json-1.schema.json) whose build.run command
+# honours two environment variables: HUB_VERSION (stamp it into Info.plist) and
+# HUB_SIGN_IDENTITY (sign with exactly this identity).
+name: Hub release
+
+on:
+  workflow_call:
+    inputs:
+      publish:
+        description: Publish a GitHub Release. When false, only build, sign and verify.
+        type: boolean
+        default: true
+      runner:
+        type: string
+        default: macos-26
+    secrets:
+      p12:
+        description: Base64 of the signing certificate (.p12)
+        required: true
+      password:
+        description: Password of the .p12
+        required: true
+
+jobs:
+  release:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read hub.json
+        id: meta
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, re, sys
+          m = json.load(open("hub.json"))
+          def need(cond, msg):
+              if not cond:
+                  sys.exit("hub.json: " + msg)
+          need(m.get("schema") == "hub-manifest/1", 'schema must be "hub-manifest/1"')
+          need(re.fullmatch(r"[A-Za-z0-9.-]+", m.get("id", "")), "id must be a reverse-DNS identifier")
+          need(m.get("kind") == "macos-app", 'kind must be "macos-app"')
+          need(re.fullmatch(r"\d+\.\d+", m.get("version", "")), 'version must be "major.minor"')
+          bundle = m.get("install", {}).get("bundle", "")
+          need(bundle.endswith(".app") and "/" not in bundle, "install.bundle must be a file name ending in .app")
+          build = m.get("build", {})
+          need(build.get("run") and build.get("output"), "build.run and build.output are required")
+          need(os.path.basename(build["output"]) == bundle, "build.output must end in install.bundle")
+          version = f'{m["version"]}.{os.environ["GITHUB_RUN_NUMBER"]}'
+          print(f"id={m['id']}")
+          print(f"name={m['name']}")
+          print(f"version={version}")
+          print(f"bundle={bundle}")
+          print(f"output={build['output']}")
+          print(f"run={build['run']}")
+          print(f"zip={bundle[:-4].replace(' ', '-')}.zip")
+          PY
+
+      - name: Import the signing certificate
+        id: cert
+        env:
+          P12: ${{ secrets.p12 }}
+          P12_PASSWORD: ${{ secrets.password }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$P12" ]]; then
+            echo "::error::The signing secrets are not available to this run (pull requests from forks cannot sign)."
+            exit 1
+          fi
+          KEYCHAIN="$RUNNER_TEMP/hub-signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -f pkcs12 -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          # The certificate is self-signed, so it never shows as a "valid" identity; codesign
+          # still signs with it when it is named by its SHA-1.
+          SHA1="$(security find-identity -p codesigning "$KEYCHAIN" | awk '/^ *1\)/ {print $2; exit}')"
+          [[ -n "$SHA1" ]] || { echo "::error::No signing identity in the .p12"; exit 1; }
+          echo "sha1=$SHA1" >> "$GITHUB_OUTPUT"
+          echo "keychain=$KEYCHAIN" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        env:
+          HUB_VERSION: ${{ steps.meta.outputs.version }}
+          HUB_SIGN_IDENTITY: ${{ steps.cert.outputs.sha1 }}
+          BUILD_RUN: ${{ steps.meta.outputs.run }}
+        run: bash -c "$BUILD_RUN"
+
+      - name: Verify the bundle
+        env:
+          APP: ${{ steps.meta.outputs.output }}
+          ID: ${{ steps.meta.outputs.id }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          SHA1: ${{ steps.cert.outputs.sha1 }}
+        run: |
+          set -euo pipefail
+          [[ -d "$APP" ]] || { echo "::error::build.output $APP does not exist"; exit 1; }
+          PLIST="$APP/Contents/Info.plist"
+          FOUND_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")"
+          FOUND_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")"
+          [[ "$FOUND_ID" == "$ID" ]] || { echo "::error::Bundle id is $FOUND_ID, hub.json says $ID"; exit 1; }
+          [[ "$FOUND_VERSION" == "$VERSION" ]] || { echo "::error::Bundle version is $FOUND_VERSION, expected $VERSION (does the build honour HUB_VERSION?)"; exit 1; }
+          # Exactly the check Hub runs before installing.
+          codesign --verify --deep --strict --all-architectures \
+            -R="identifier \"$ID\" and certificate leaf = H\"$SHA1\"" "$APP"
+          codesign -dvv "$APP" 2>&1 | grep -E '^(Identifier|Authority|Format)='
+
+      - name: Package
+        id: package
+        env:
+          APP: ${{ steps.meta.outputs.output }}
+          ZIP: ${{ steps.meta.outputs.zip }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release"
+          cd "$RUNNER_TEMP/release"
+          ditto -c -k --keepParent "$GITHUB_WORKSPACE/$APP" "$ZIP"
+
+          ICON_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$GITHUB_WORKSPACE/$APP/Contents/Info.plist" 2>/dev/null || true)"
+          ICON="$GITHUB_WORKSPACE/$APP/Contents/Resources/${ICON_NAME%.icns}.icns"
+          if [[ -n "$ICON_NAME" && -f "$ICON" ]]; then
+            sips -s format png -Z 256 "$ICON" --out icon.png > /dev/null
+          fi
+
+          cd "$GITHUB_WORKSPACE"
+          PREVIOUS="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname | head -n 1)"
+          if [[ -n "$PREVIOUS" ]]; then
+            git log --no-merges --pretty='format:%s' "$PREVIOUS..HEAD" | head -n 30 > "$RUNNER_TEMP/notes.txt"
+          else
+            git log --no-merges --pretty='format:%s' -n 10 > "$RUNNER_TEMP/notes.txt"
+          fi
+
+          python3 - <<'PY'
+          import datetime, hashlib, json, os
+          out = os.path.join(os.environ["RUNNER_TEMP"], "release")
+          zip_name, version = os.environ["ZIP"], os.environ["VERSION"]
+          base = f'{os.environ["GITHUB_SERVER_URL"]}/{os.environ["GITHUB_REPOSITORY"]}/releases/download/v{version}'
+          m = json.load(open("hub.json"))
+          m.pop("build", None)
+          data = open(os.path.join(out, zip_name), "rb").read()
+          m["version"] = version
+          m["released"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          m["commit"] = os.environ["GITHUB_SHA"]
+          m["notes"] = open(os.path.join(os.environ["RUNNER_TEMP"], "notes.txt")).read().strip()
+          if os.path.exists(os.path.join(out, "icon.png")):
+              m["icon"] = f"{base}/icon.png"
+          arch = m.get("requires", {}).get("arch")
+          artifact = {"url": f"{base}/{zip_name}", "sha256": hashlib.sha256(data).hexdigest(),
+                      "size": len(data), "format": "zip"}
+          if arch:
+              artifact["arch"] = arch
+          m["artifacts"] = [artifact]
+          json.dump(m, open(os.path.join(out, "manifest.json"), "w"), indent=2, ensure_ascii=False)
+          print(json.dumps(m, indent=2, ensure_ascii=False))
+          PY
+
+      - name: Keep the build (no release)
+        if: ${{ !inputs.publish }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: hub-build
+          path: ${{ runner.temp }}/release
+          retention-days: 3
+
+      - name: Publish the release
+        if: ${{ inputs.publish }}
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          NAME: ${{ steps.meta.outputs.name }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release"
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$NAME $VERSION" --notes-file "$RUNNER_TEMP/notes.txt" --latest ./*
+
+      - name: Remove the signing keychain
+        if: always()
+        run: security delete-keychain "${{ steps.cert.outputs.keychain }}" 2>/dev/null || true

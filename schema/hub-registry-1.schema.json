@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/matejgerek/hub/main/schema/hub-registry-1.schema.json",
+  "title": "Hub registry, version 1",
+  "description": "A registry.json lists which apps exist, where each manifest lives, and which signer Hub accepts for each. It holds no versions or descriptions; those come from the manifests. Unknown fields are ignored.",
+  "type": "object",
+  "required": ["schema", "signers", "apps"],
+  "additionalProperties": true,
+  "properties": {
+    "$schema": {
+      "description": "Optional link to this schema, for editors. Ignored by Hub.",
+      "type": "string"
+    },
+    "schema": {
+      "description": "Format marker. Must be \"hub-registry/1\"; Hub also accepts \"hub-registry/1.<anything>\" for compatible additions. Any other value makes Hub reject the registry as needing a newer version.",
+      "type": "string",
+      "pattern": "^hub-registry/1(\\..*)?$"
+    },
+    "name": {
+      "description": "Display name of the registry, shown in Hub's sidebar. Optional in Swift.",
+      "type": "string"
+    },
+    "signers": {
+      "description": "Signer name to macOS code requirement. Hub checks each app against identifier \"<id>\" and (<requirement>). The requirement must compile on its own, e.g. certificate leaf = H\"<SHA-1 of the certificate>\".",
+      "type": "object",
+      "additionalProperties": {
+        "description": "A macOS code requirement string (see man csreq).",
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "apps": {
+      "description": "The apps, in display order. If an id appears twice (also across registries), the first entry wins. Entries with a malformed id are skipped.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/app" }
+    }
+  },
+  "$defs": {
+    "app": {
+      "description": "One app: its id, where its manifest lives, and which signer it must be signed by.",
+      "type": "object",
+      "required": ["id", "manifest", "signer"],
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "description": "The app id; for macos-app the bundle id. Must equal the manifest's id. ASCII letters, digits, '.' and '-', at least one '.', not starting or ending with '.', at most 155 characters.",
+          "type": "string",
+          "maxLength": 155,
+          "pattern": "^[A-Za-z0-9-][A-Za-z0-9.-]*\\.[A-Za-z0-9.-]*[A-Za-z0-9-]$"
+        },
+        "manifest": {
+          "description": "https URL of the published manifest, normally https://github.com/<owner>/<repo>/releases/latest/download/manifest.json.",
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "signer": {
+          "description": "A key of signers. A name that is not in signers makes the app unavailable (a schema cannot check this).",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

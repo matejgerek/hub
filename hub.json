@@ -1,0 +1,16 @@
+{
+  "schema": "hub-manifest/1",
+  "id": "com.matejgerek.hub",
+  "kind": "macos-app",
+  "name": "Hub",
+  "summary": "Installs and updates your own apps",
+  "homepage": "https://github.com/matejgerek/hub",
+  "version": "1.0",
+  "requires": { "macos": "26.0", "arch": ["arm64"] },
+  "install": { "bundle": "Hub.app" },
+  "permissions": [
+    { "type": "notifications", "reason": "Tells you when an app was updated" }
+  ],
+  "uninstall": { "data": ["~/Library/Application Support/Hub", "~/Library/Caches/Hub", "~/Library/Logs/Hub"] },
+  "build": { "run": "./build.sh", "output": "build/Hub.app" }
+}

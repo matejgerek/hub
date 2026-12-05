@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/matejgerek/hub/main/schema/hub-manifest-1.schema.json",
+  "title": "Hub manifest, version 1 (published manifest.json)",
+  "description": "The manifest.json that CI publishes on each GitHub Release and that Hub reads from <repo>/releases/latest/download/manifest.json. Pure data, never scripts. Unknown fields are ignored. The committed hub.json is described by hub-json-1.schema.json, which reuses the definitions in $defs here.",
+  "type": "object",
+  "required": ["schema", "id", "kind", "name", "version", "install", "artifacts"],
+  "additionalProperties": true,
+  "properties": {
+    "schema": { "$ref": "#/$defs/schema" },
+    "id": { "$ref": "#/$defs/id" },
+    "kind": { "$ref": "#/$defs/kind" },
+    "name": { "$ref": "#/$defs/name" },
+    "summary": { "$ref": "#/$defs/summary" },
+    "homepage": { "$ref": "#/$defs/homepage" },
+    "version": {
+      "$ref": "#/$defs/version",
+      "description": "Version of this release. CI writes the committed major.minor plus the run number, e.g. 1.0.42. Hub accepts any dotted numeric version of 1 to 6 parts and compares it numerically. It must equal the bundle's CFBundleShortVersionString."
+    },
+    "requires": { "$ref": "#/$defs/requires" },
+    "install": { "$ref": "#/$defs/install" },
+    "permissions": { "$ref": "#/$defs/permissions" },
+    "uninstall": { "$ref": "#/$defs/uninstall" },
+    "released": {
+      "description": "Added by CI. When the release was built, as an ISO 8601 UTC timestamp (e.g. 2026-12-05T10:42:00Z). Optional in Swift.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "commit": {
+      "description": "Added by CI. The full git commit SHA the release was built from. Optional in Swift.",
+      "type": "string"
+    },
+    "notes": {
+      "description": "Added by CI. Release notes as plain text, one change per line (commit subjects since the previous release). Optional in Swift.",
+      "type": "string"
+    },
+    "icon": {
+      "description": "Added by CI when the bundle has an icon. URL of a 256 px PNG on the release. Hub shows it only when it is https. Optional in Swift.",
+      "type": "string",
+      "format": "uri"
+    },
+    "artifacts": {
+      "description": "Added by CI. The downloads. Optional in Swift, but Hub needs at least one zip whose arch fits the Mac; it uses the first one that fits.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/artifact" },
+      "contains": { "properties": { "format": { "const": "zip" } } }
+    }
+  },
+  "$defs": {
+    "schema": {
+      "description": "Format marker. Must be \"hub-manifest/1\"; Hub also accepts \"hub-manifest/1.<anything>\" for compatible additions. Any other value makes Hub report that it needs a newer version.",
+      "type": "string",
+      "pattern": "^hub-manifest/1(\\..*)?$"
+    },
+    "id": {
+      "description": "The app id. For kind macos-app it must equal the bundle's CFBundleIdentifier and the id listed in the registry. ASCII letters, digits, '.' and '-', at least one '.', not starting or ending with '.', at most 155 characters.",
+      "type": "string",
+      "maxLength": 155,
+      "pattern": "^[A-Za-z0-9-][A-Za-z0-9.-]*\\.[A-Za-z0-9.-]*[A-Za-z0-9-]$"
+    },
+    "kind": {
+      "description": "Selects the installer. Version 1 knows only \"macos-app\"; Hub reports any other kind as needing a newer Hub.",
+      "type": "string",
+      "const": "macos-app"
+    },
+    "name": {
+      "description": "Display name of the app.",
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "description": "One line on what the app does, shown under the name. Optional in Swift.",
+      "type": "string"
+    },
+    "homepage": {
+      "description": "Web page of the app, usually its GitHub repo. Hub shows it only when it is https. Optional in Swift.",
+      "type": "string",
+      "format": "uri"
+    },
+    "version": {
+      "description": "Dotted numeric version: 1 to 6 parts, each 1 to 9 ASCII digits.",
+      "type": "string",
+      "pattern": "^[0-9]{1,9}(\\.[0-9]{1,9}){0,5}$"
+    },
+    "requires": {
+      "description": "What the Mac needs. A Mac that does not qualify sees the app as unsupported. Optional in Swift.",
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "macos": {
+          "$ref": "#/$defs/version",
+          "description": "Minimum macOS version, e.g. 26.0. Optional."
+        },
+        "arch": {
+          "description": "CPU architectures the app runs on: arm64 and/or x86_64. Missing or empty means any. Optional.",
+          "type": "array",
+          "items": {
+            "description": "An architecture name as Hub reports it: arm64 or x86_64.",
+            "type": "string",
+            "examples": ["arm64", "x86_64"]
+          }
+        }
+      }
+    },
+    "install": {
+      "description": "Installer settings. Optional in Swift, but kind macos-app requires install.bundle.",
+      "type": "object",
+      "required": ["bundle"],
+      "additionalProperties": true,
+      "properties": {
+        "bundle": { "$ref": "#/$defs/bundleName" }
+      }
+    },
+    "bundleName": {
+      "description": "File name of the .app inside the zip and in /Applications, e.g. \"M7 Control.app\". One path component ending in .app: no '/', ':' or NUL, no leading '.', at most 255 characters.",
+      "type": "string",
+      "maxLength": 255,
+      "pattern": "^[^./:\\x00][^/:\\x00]*\\.app$"
+    },
+    "permissions": {
+      "description": "Privacy permissions the app will ask for. Informational: Hub lists them and links to System Settings, it cannot grant them. Optional in Swift.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/permission" }
+    },
+    "permission": {
+      "description": "One permission the app asks macOS for.",
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": true,
+      "properties": {
+        "type": {
+          "description": "Which permission. Known values get a proper title and a direct System Settings link; any other value is shown with a generic title.",
+          "type": "string",
+          "minLength": 1,
+          "examples": ["accessibility", "audio-capture", "local-network", "microphone", "camera", "screen-recording", "input-monitoring", "full-disk-access", "automation", "bluetooth", "notifications"]
+        },
+        "reason": {
+          "description": "Why the app needs it, in a few words. Optional.",
+          "type": "string"
+        }
+      }
+    },
+    "uninstall": {
+      "description": "What Hub offers to remove with the app. Optional in Swift.",
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "data": {
+          "description": "Files or folders Hub offers to move to the Trash when the app is uninstalled. Hub skips any path that fails the rules in dataPath.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/dataPath" }
+        }
+      }
+    },
+    "dataPath": {
+      "description": "A path inside the home folder, starting with \"~/\". No \".\" or \"..\" components. At least two levels deep (e.g. ~/Library/Caches/Tonal) or a single hidden entry (e.g. ~/.config/m7ctl). Hub also refuses paths whose symlinks resolve outside the home folder.",
+      "type": "string",
+      "pattern": "^(?!.*/\\.\\.?(/|$))~/+(\\.[^/]+|[^/]+/+[^/]+).*$"
+    },
+    "artifact": {
+      "description": "One downloadable file.",
+      "type": "object",
+      "required": ["url", "sha256"],
+      "additionalProperties": true,
+      "properties": {
+        "url": {
+          "description": "Where to download the file. Must be https.",
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "sha256": {
+          "description": "SHA-256 of the file as 64 hex digits. Compared case-insensitively.",
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{64}$"
+        },
+        "size": {
+          "description": "Size of the file in bytes. When present, the download must match it exactly. Optional in Swift.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "format": {
+          "description": "Archive format. Missing means zip. Version 1 installs only zip and skips other formats. The zip must hold only install.bundle at its root (plus AppleDouble metadata).",
+          "type": "string",
+          "default": "zip"
+        },
+        "arch": {
+          "description": "Architectures this file is for. Missing or empty means any. Optional.",
+          "type": "array",
+          "items": {
+            "description": "An architecture name: arm64 or x86_64.",
+            "type": "string",
+            "examples": ["arm64", "x86_64"]
+          }
+        }
+      }
+    }
+  }
+}

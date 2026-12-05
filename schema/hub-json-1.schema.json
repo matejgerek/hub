@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/matejgerek/hub/main/schema/hub-json-1.schema.json",
+  "title": "Hub manifest, version 1 (committed hub.json)",
+  "description": "The hub.json committed at the root of an app repo. It holds the static facts of the manifest plus a build object for CI. The release workflow drops build, appends the run number to version, adds released, commit, notes, icon and artifacts, and publishes the result as manifest.json (see hub-manifest-1.schema.json). Unknown fields are copied into manifest.json and ignored by Hub.",
+  "type": "object",
+  "required": ["schema", "id", "kind", "name", "version", "install", "build"],
+  "additionalProperties": true,
+  "properties": {
+    "schema": { "$ref": "hub-manifest-1.schema.json#/$defs/schema" },
+    "id": { "$ref": "hub-manifest-1.schema.json#/$defs/id" },
+    "kind": { "$ref": "hub-manifest-1.schema.json#/$defs/kind" },
+    "name": { "$ref": "hub-manifest-1.schema.json#/$defs/name" },
+    "summary": { "$ref": "hub-manifest-1.schema.json#/$defs/summary" },
+    "homepage": { "$ref": "hub-manifest-1.schema.json#/$defs/homepage" },
+    "version": {
+      "description": "major.minor, e.g. 1.0. CI appends the run number, so the published version is e.g. 1.0.42. Bump it by hand for a new minor or major line.",
+      "type": "string",
+      "pattern": "^[0-9]{1,9}\\.[0-9]{1,9}$"
+    },
+    "requires": { "$ref": "hub-manifest-1.schema.json#/$defs/requires" },
+    "install": { "$ref": "hub-manifest-1.schema.json#/$defs/install" },
+    "permissions": { "$ref": "hub-manifest-1.schema.json#/$defs/permissions" },
+    "uninstall": { "$ref": "hub-manifest-1.schema.json#/$defs/uninstall" },
+    "build": {
+      "description": "Read only by CI, removed from the published manifest.",
+      "type": "object",
+      "required": ["run", "output"],
+      "additionalProperties": true,
+      "properties": {
+        "run": {
+          "description": "Shell command that builds and signs the app, run with bash from the repo root. It must stamp HUB_VERSION into CFBundleShortVersionString and sign with the identity in HUB_SIGN_IDENTITY.",
+          "type": "string",
+          "minLength": 1
+        },
+        "output": {
+          "description": "Path of the built .app, relative to the repo root. Its last component must equal install.bundle.",
+          "type": "string",
+          "pattern": "(^|/)[^/]+\\.app$"
+        }
+      }
+    },
+    "released": { "description": "Added by CI. Must not be in hub.json.", "not": {} },
+    "commit": { "description": "Added by CI. Must not be in hub.json.", "not": {} },
+    "notes": { "description": "Added by CI. Must not be in hub.json.", "not": {} },
+    "icon": { "description": "Added by CI. Must not be in hub.json.", "not": {} },
+    "artifacts": { "description": "Added by CI. Must not be in hub.json.", "not": {} }
+  }
+}
