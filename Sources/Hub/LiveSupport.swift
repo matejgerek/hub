@@ -6,7 +6,9 @@ import UserNotifications
 /// The parts of the app that are not the window: the real engine, the launchd agent,
 /// notifications and relaunching after a self-update.
 enum LiveSupport {
-    static let agentLabel = "com.matejgerek.hub.agent"
+    static let agentLabel = "com.matejgerek.hub.updater"
+    /// The label Hub 1.0.1 to 1.0.8 scheduled the agent under.
+    private static let earlierAgentLabel = "com.matejgerek.hub.agent"
 
     @MainActor static func makeEngine() -> any HubEngine { LiveHubEngine(env: .live()) }
 
@@ -29,7 +31,7 @@ enum LiveSupport {
             guard let lock = FileLock.acquire(env.installLockURL, timeout: 0) else { return }
             defer { lock.unlock() }
             let log = HubLog(directory: env.logDir)
-            removeServiceManagementRegistration(log: log)
+            removeEarlierAgent(replacedBy: agent, log: log)
             do {
                 try agent.install()
                 log.write("agent: loaded \(agent.plistURL.path)")
@@ -39,19 +41,31 @@ enum LiveSupport {
         }
     }
 
-    /// Hub 1.0.1 and 1.0.2 registered the agent through `SMAppService`, under the same label.
-    /// That registration has to go before the label can be loaded from ~/Library/LaunchAgents,
-    /// and `SMAppService` can only remove it while the property list it was made from is still
-    /// in the bundle. Delete this and Resources/com.matejgerek.hub.agent.plist together once
-    /// no Mac is left on those versions.
-    private static func removeServiceManagementRegistration(log: HubLog) {
-        let service = SMAppService.agent(plistName: "\(agentLabel).plist")
-        guard service.status == .enabled || service.status == .requiresApproval else { return }
+    /// Removes the agent as earlier versions scheduled it, under `earlierAgentLabel`.
+    ///
+    /// Hub 1.0.1 and 1.0.2 registered it through `SMAppService`, which only removes a
+    /// registration while the property list it was made from is still in the bundle. Hub 1.0.7
+    /// and 1.0.8 loaded it from ~/Library/LaunchAgents under the same label; macOS then files
+    /// the job under the `SMAppService` item of that label and switches the item back on, so
+    /// the job launchd refuses could return at the next login. The agent's own label keeps the
+    /// two apart. Delete this and Resources/com.matejgerek.hub.agent.plist together once no
+    /// Mac is left on those versions.
+    private static func removeEarlierAgent(replacedBy agent: LaunchAgent, log: HubLog) {
+        let service = SMAppService.agent(plistName: "\(earlierAgentLabel).plist")
+        if service.status == .enabled || service.status == .requiresApproval {
+            do {
+                try service.unregister()
+                log.write("agent: removed the SMAppService registration")
+            } catch {
+                log.write("agent: could not remove the SMAppService registration: \(error.localizedDescription)")
+            }
+        }
+        var earlier = agent
+        earlier.label = earlierAgentLabel
         do {
-            try service.unregister()
-            log.write("agent: removed the SMAppService registration")
+            if try earlier.uninstall() { log.write("agent: removed \(earlier.plistURL.path)") }
         } catch {
-            log.write("agent: could not remove the SMAppService registration: \(error.localizedDescription)")
+            log.write("agent: \(error.localizedDescription)")
         }
     }
 

@@ -155,6 +155,20 @@ struct LaunchAgentTests {
         }
     }
 
+    @Test("uninstall boots the job out, deletes the file and says whether there was anything")
+    func uninstallRemovesJobAndFile() throws {
+        try withAgent { agent, fake, _ in
+            #expect(try !agent.uninstall())
+            #expect(fake.verbs == ["print", "print"])
+
+            try agent.install()
+            #expect(try agent.uninstall())
+            #expect(!fake.loaded)
+            #expect(!fileExists(agent.plistURL))
+            #expect(fake.verbs.suffix(4) == ["print", "print", "bootout", "print"])
+        }
+    }
+
     @Test("a failing bootstrap throws a file operation error with the exit status")
     func bootstrapFailure() throws {
         try withAgent { agent, fake, _ in

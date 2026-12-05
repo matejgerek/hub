@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Not how the agent is scheduled any more: Hub writes ~/Library/LaunchAgents/com.matejgerek.hub.agent.plist
+<!-- Not how the agent is scheduled any more: Hub writes ~/Library/LaunchAgents/com.matejgerek.hub.updater.plist
      itself. This copy stays in the bundle only so Hub can remove the SMAppService registration that
-     1.0.1 and 1.0.2 made from it. See LiveSupport.removeServiceManagementRegistration. -->
+     1.0.1 and 1.0.2 made from it. See LiveSupport.removeEarlierAgent. -->
 <plist version="1.0">
 <dict>
   <key>Label</key><string>com.matejgerek.hub.agent</string>
