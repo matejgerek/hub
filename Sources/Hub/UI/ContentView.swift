@@ -17,7 +17,10 @@ struct ContentView: View {
         } detail: {
             Group {
                 if let app = model.selectedApp {
+                    // A fresh view per app: switching apps is instant, and the detail pane's
+                    // animations only play for changes to the app already on screen.
                     AppDetailView(app: app)
+                        .id(app.id)
                 } else if model.hasSnapshot && !model.snapshot.apps.isEmpty {
                     ContentUnavailableView("No App Selected", systemImage: "square.grid.2x2")
                 }

@@ -70,6 +70,7 @@ struct Banner<Actions: View>: View {
     let title: String
     let message: String
     @ViewBuilder var actions: Actions
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var color: Color {
         switch tone {
@@ -102,6 +103,7 @@ struct Banner<Actions: View>: View {
         .background(color.opacity(0.1), in: shape)
         .overlay(shape.strokeBorder(color.opacity(0.3)))
         .accessibilityElement(children: .contain)
+        .transition(Motion.appear(reduceMotion: reduceMotion))
     }
 }
 

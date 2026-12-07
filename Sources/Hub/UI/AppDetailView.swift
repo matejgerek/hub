@@ -28,6 +28,7 @@ struct AppDetailView: View {
                 if app.installed != nil || app.homepage != nil { details }
             }
             .padding(28)
+            .animation(Motion.easeOut(), value: BannerState(app))
             .frame(maxWidth: 760, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -166,10 +167,24 @@ struct AppDetailView: View {
     }
 }
 
+/// What decides which banners show, so they animate in and out without animating anything else.
+private struct BannerState: Equatable {
+    let error: HubFailure?
+    let status: AppStatus
+    let signerMatches: Bool?
+
+    init(_ app: AppEntry) {
+        error = app.lastError
+        status = app.status
+        signerMatches = app.installed?.signerMatches
+    }
+}
+
 /// Uninstall, Open and the primary button, right-aligned in the header.
 private struct AppActions: View {
     let app: AppEntry
     @Environment(HubModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 8) {
@@ -192,6 +207,8 @@ private struct AppActions: View {
         }
         .controlSize(.large)
         .fixedSize()
+        .contentTransition(reduceMotion ? .opacity : .numericText())
+        .animation(Motion.easeOut(), value: app.activityText ?? app.primaryAction?.title)
     }
 
     @ViewBuilder

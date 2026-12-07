@@ -72,16 +72,32 @@ private struct AppRow: View {
                     .monospacedDigit()
             }
             Spacer(minLength: 6)
+            // Inserted and removed views fade by default, so animating the swap is enough.
             trailing
+                .animation(Motion.easeOut(0.15), value: trailingKind)
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
+    }
+
+    private enum TrailingKind { case progress, spinner, attention, update, label, none }
+
+    /// Which indicator shows, so swapping one for another fades without animating the progress itself.
+    private var trailingKind: TrailingKind {
+        if let activity = app.activity {
+            if case .downloading = activity { return .progress }
+            return .spinner
+        }
+        if app.needsAttention { return .attention }
+        if app.status == .updateAvailable { return .update }
+        return app.mutedLabel == nil ? .none : .label
     }
 
     @ViewBuilder private var trailing: some View {
         if let activity = app.activity {
             if case .downloading(let fraction) = activity {
                 ProgressView(value: fraction).progressViewStyle(.circular).controlSize(.small)
+                    .animation(Motion.progress, value: fraction)
             } else {
                 ProgressView().controlSize(.small)
             }
