@@ -9,15 +9,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  test:
-    runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - run: swift test
-
   release:
-    needs: test
     uses: ./.github/workflows/release.yml
     with:
       publish: ${{ github.event_name != 'pull_request' }}

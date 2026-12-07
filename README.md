@@ -153,10 +153,9 @@ What Hub does not defend against:
 
 ```sh
 ./build.sh          # build/Hub.app, ad hoc signed
-swift test          # run the tests
 ```
 
-Only the Command Line Tools are needed. Without Xcode, `swift test` needs the testing macros pointed out: add `-Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing`. `HUB_VERSION` and `HUB_SIGN_IDENTITY` set the version and signing identity, as in CI.
+Only the Command Line Tools are needed. `HUB_VERSION` and `HUB_SIGN_IDENTITY` set the version and signing identity, as in CI.
 
 - `Sources/HubCore`: the engine (registry, manifests, verification, install), no UI.
 - `Sources/Hub`: the SwiftUI window and the `--agent` mode.

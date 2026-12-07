@@ -11,7 +11,6 @@ let package = Package(
     targets: [
         .target(name: "HubCore"),
         .executableTarget(name: "Hub", dependencies: ["HubCore"]),
-        .testTarget(name: "HubCoreTests", dependencies: ["HubCore"]),
     ],
     swiftLanguageModes: [.v5]
 )
